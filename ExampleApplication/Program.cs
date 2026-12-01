@@ -1,13 +1,8 @@
-using System.Globalization;
 using ExampleApplication.Database;
 using ExampleApplication.Repository;
 using ExampleApplication.Service;
-using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
-using OpenSearch.Net;
 using Scalar.AspNetCore;
-using Serilog;
-using Serilog.Sinks.OpenSearch;
 using Serilog;
 using Serilog.Sinks.OpenSearch;
 
@@ -28,15 +23,10 @@ var openSearchOptions = new OpenSearchSinkOptions(new Uri(openSearchUri!))
 
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
+    .WriteTo.Console()
     .WriteTo.OpenSearch(openSearchOptions)
     .CreateLogger();
 
-builder.Host.UseSerilog();
-
-Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .WriteTo.OpenSearch(openSearchOptions)
-    .CreateLogger();
 
 builder.Host.UseSerilog();
 builder.Services.AddControllers();
@@ -55,11 +45,15 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(options => options.ExpandAllTags());
+    app.MapGet("/", () => Results.Redirect("/scalar/v1"))
+        .ExcludeFromDescription();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseAuthorization();
 app.MapControllers();
-
 app.Run();

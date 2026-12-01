@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using ExampleApplication.Entity;
 using ExampleApplication.Repository;
 
@@ -10,19 +10,15 @@ public class UserManageService(
 {
     public async Task<bool> Update(User user)
     {
-        if (user.UserId == null)
-        {
-            var foundUser = await userRepository.FindUserByEmailAsync(user.Email);
-            if (foundUser == null)
-            {
-                _logger.LogWarning("Попытка обновления несуществующего пользователя по Email: {Email}", user.Email);
-                return false;
-            }
-            user.UserId = foundUser.UserId;
-        }
-        
-        user.UpdatedAt = DateTime.UtcNow;
-        await userRepository.UpdateUserAsync(user);
+        var existing = user.UserId.HasValue
+            ? await userRepository.FindUserByIdAsync(user.UserId.Value)
+            : await userRepository.FindUserByEmailAsync(user.Email!);
+        if (existing == null) return false;
+
+        existing.FirstName = user.FirstName;
+        existing.LastName = user.LastName;
+        existing.Email = user.Email;
+        await userRepository.UpdateUserAsync(existing);
         _logger.LogInformation("Пользователь {UserId} успешно обновлен", user.UserId);
         return true;
     }

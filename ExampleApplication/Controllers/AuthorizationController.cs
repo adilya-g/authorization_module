@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using ExampleApplication.DTO;
 using ExampleApplication.Entity;
 using ExampleApplication.Helpers;
@@ -71,7 +71,7 @@ public class AuthorizationController(
     }
 
     [HttpPost("register")]
-    public IActionResult Register([FromBody] RegisterDto registerDto)
+    public async Task<IActionResult> Register([FromBody] RegisterDto registerDto)
     {
         _logger.LogInformation("Попытка регистрации нового пользователя: {Email}", registerDto.Email);
 
@@ -79,7 +79,7 @@ public class AuthorizationController(
         {
             var rawPassword = registerDto.RawPassword;
             var user = registerDto.MapRegisterDtoToUser();
-            authorizationService.CreateUser(user, rawPassword);
+            await authorizationService.CreateUser(user, rawPassword);
             
             _logger.LogInformation("Пользователь {Email} успешно зарегистрирован", user.Email);
             return Ok(new { message = "Регистрация успешна", user.UserId });

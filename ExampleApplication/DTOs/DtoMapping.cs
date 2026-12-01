@@ -1,4 +1,4 @@
-﻿using ExampleApplication.Entity;
+using ExampleApplication.Entity;
 
 namespace ExampleApplication.DTO;
 
@@ -18,6 +18,7 @@ public static class DtoMapping
     public static User MapUserDtoToUser(this UserDto userDto)
     {
         var user = new User();
+        user.UserId = userDto.UserId;
         user.Email = userDto.Email;
         user.FirstName = userDto.FirstName;
         user.LastName = userDto.LastName;
