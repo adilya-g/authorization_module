@@ -3,6 +3,10 @@ using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Protocols;
 
 namespace AuthorizationTests;
 
@@ -11,7 +15,19 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
     private readonly HttpClient client;
     public ApiTests(WebApplicationFactory<Program> factory)
     {
-        client = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"))
+        client = factory.WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.ConfigureServices(services => services.PostConfigure<OpenIdConnectOptions>(
+                    OpenIdConnectDefaults.AuthenticationScheme, options =>
+                    {
+                        options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(new OpenIdConnectConfiguration
+                        {
+                            Issuer = "http://localhost:8080/realms/example",
+                            AuthorizationEndpoint = "http://localhost:8080/realms/example/protocol/openid-connect/auth"
+                        });
+                    }));
+            })
             .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
 
@@ -32,6 +48,34 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("login", "/protocol/openid-connect/auth?")]
+    [InlineData("register", "/protocol/openid-connect/registrations?")]
+    public async Task AccountRedirectsToKeycloak(string action, string endpoint)
+    {
+        using var response = await client.GetAsync("/account/" + action);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var location = response.Headers.Location!.ToString();
+        Assert.Contains(endpoint, location);
+        Assert.Contains("client_id=example-app", location);
+        Assert.Contains("code_challenge=", location);
+    }
+
+    [Fact]
+    public async Task ProfileRequiresLogin()
+    {
+        using var response = await client.GetAsync("/account/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountPageIsAvailable()
+    {
+        var html = await client.GetStringAsync("/account");
+        Assert.Contains("/account/register", html);
+        Assert.Contains("/account/login", html);
+    }
+
     [Fact]
     public async Task RootRedirectsToDocumentation()
     {
@@ -47,7 +91,7 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         response.EnsureSuccessStatusCode();
         using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var paths = document.RootElement.GetProperty("paths");
-        Assert.Equal(6, paths.EnumerateObject().Count());
+        Assert.Equal(6, paths.EnumerateObject().Count(path => path.Name.StartsWith("/api/Authorization")));
         Assert.True(paths.GetProperty("/api/Authorization/login").TryGetProperty("post", out _));
         Assert.True(paths.GetProperty("/api/Authorization/register").TryGetProperty("post", out _));
     }

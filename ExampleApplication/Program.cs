@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using ExampleApplication.Database;
 using ExampleApplication.Repository;
 using ExampleApplication.Service;
@@ -29,6 +31,33 @@ Log.Logger = new LoggerConfiguration()
 
 
 builder.Host.UseSerilog();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+    })
+    .AddOpenIdConnect(options =>
+    {
+        options.Authority = builder.Configuration["Keycloak:Authority"];
+        options.ClientId = "example-app";
+        options.ResponseType = "code";
+        options.UsePkce = true;
+        options.SaveTokens = true;
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        options.GetClaimsFromUserInfoEndpoint = true;
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.Events.OnRedirectToIdentityProvider = context =>
+        {
+            if (context.Properties.Items.ContainsKey("register"))
+                context.ProtocolMessage.IssuerAddress = context.ProtocolMessage.IssuerAddress.Replace("/auth", "/registrations");
+            return Task.CompletedTask;
+        };
+    });
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
@@ -54,6 +83,7 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();

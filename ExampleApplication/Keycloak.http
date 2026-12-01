@@ -1,0 +1,12 @@
+# Запуск Keycloak: docker compose -f compose.keycloak.yaml up -d
+# Запуск приложения: dotnet run --project ExampleApplication --launch-profile https
+# Открыть в браузере: https://localhost:7106/account
+# Регистрация и пароли хранятся в Keycloak, отдельно от старого локального API.
+# Админка учебного Keycloak: http://localhost:8080 (admin / admin).
+# После регистрации страница /account/me показывает текущего пользователя.
+# Старые пользователи PostgreSQL автоматически в Keycloak не переносятся.
+
+GET https://localhost:7106/account
+
+### Без входа ожидается 401; после входа в браузере — профиль.
+GET https://localhost:7106/account/me
