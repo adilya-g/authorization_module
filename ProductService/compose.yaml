@@ -1,0 +1,6 @@
+﻿services:
+  productservice:
+    image: productservice
+    build:
+      context: .
+      dockerfile: ProductService/Dockerfile

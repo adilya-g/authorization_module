@@ -1,0 +1,22 @@
+services:
+  postgres-products:
+    image: postgres:16-alpine
+    container_name: postgres_products_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: productDb
+    ports:
+      - "5437:5432"
+    volumes:
+      - postgres_products_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+volumes:
+  postgres_products_data:
+
+networks:
+  app-network:
+    driver: bridge

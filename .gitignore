@@ -36,3 +36,4 @@ Desktop.ini
 **/.idea/
 TestResults/
 *.log
+.local-repositories/
