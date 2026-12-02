@@ -43,6 +43,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddOpenIdConnect(options =>
     {
         options.Authority = builder.Configuration["Keycloak:Authority"];
+        options.MetadataAddress = builder.Configuration["Keycloak:MetadataAddress"];
         options.ClientId = "example-app";
         options.ResponseType = "code";
         options.UsePkce = true;
@@ -50,6 +51,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.GetClaimsFromUserInfoEndpoint = true;
         options.MapInboundClaims = false;
+        if (builder.Environment.IsDevelopment())
+        {
+            options.ResponseMode = "query";
+            options.NonceCookie.SameSite = SameSiteMode.Lax;
+            options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+            options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        }
         options.TokenValidationParameters.NameClaimType = "preferred_username";
         options.Events.OnRedirectToIdentityProvider = context =>
         {
@@ -70,6 +79,14 @@ builder.Services.AddScoped<UserManageService>();
 builder.Services.AddScoped<AuthorizationService>();
 
 var app = builder.Build();
+
+if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
 
 if (app.Environment.IsDevelopment())
 {

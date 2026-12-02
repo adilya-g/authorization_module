@@ -1,6 +1,30 @@
-﻿services:
+# Запуск только сервиса продуктов и его базы данных.
+services:
   productservice:
-    image: productservice
     build:
-      context: .
-      dockerfile: ProductService/Dockerfile
+      context: ..
+      dockerfile: ProductService/ProductService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ProductsDb: Host=postgres-products;Port=5432;Database=productDb;Username=postgres;Password=postgres
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "127.0.0.1:${PRODUCT_PORT:-5256}:8080"
+    depends_on:
+      postgres-products:
+        condition: service_healthy
+  postgres-products:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: productDb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d productDb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - products_data:/var/lib/postgresql/data
+volumes:
+  products_data:

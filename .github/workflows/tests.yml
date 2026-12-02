@@ -9,3 +9,19 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - run: dotnet test AuthorizationTests/AuthorizationTests.csproj --configuration Release
+
+  docker-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait --wait-timeout 600
+      - name: Проверка API с настоящими базами
+        shell: pwsh
+        run: ./scripts/check.ps1
+      - name: Логи при ошибке
+        if: failure()
+        run: docker compose logs --tail 100
+      - name: Остановка проверочных контейнеров
+        if: always()
+        run: docker compose down

@@ -1,0 +1,11 @@
+FROM mcr.microsoft.com/dotnet/sdk:9.0
+WORKDIR /src
+COPY ExampleApplication/ExampleApplication.csproj ExampleApplication/
+COPY AuthorizationTests/AuthorizationTests.csproj AuthorizationTests/
+COPY ProductService/ProductService/ProductService.csproj ProductService/ProductService/
+RUN dotnet restore AuthorizationTests/AuthorizationTests.csproj
+COPY ExampleApplication/ ExampleApplication/
+COPY AuthorizationTests/ AuthorizationTests/
+COPY ProductService/ProductService/ ProductService/ProductService/
+COPY AuthorizationModule.sln .
+CMD ["dotnet", "test", "AuthorizationTests/AuthorizationTests.csproj", "--configuration", "Release", "--no-restore"]
