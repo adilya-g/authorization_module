@@ -20,6 +20,8 @@ public class AuthorizationService(
 
     public bool VerifyPassword(string password, User user)
     {
+        if (string.IsNullOrEmpty(user.HashedPassword)) return false;
+
         var result = _passwordHasher.VerifyHashedPassword(user, user.HashedPassword, password);
         
         if (result == PasswordVerificationResult.Failed)

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+using ExampleApplication.Helpers;
 using ExampleApplication.Entity;
 using ExampleApplication.Repository;
 
@@ -53,15 +53,15 @@ public class UserManageService(
         await userRepository.AddUserAsync(user);
     }
 
-    public async Task<List<User>?> GetUsersByCreatedPeriod(DateTime startDate, DateTime endDate)
+    public async Task<List<User>> GetUsersByCreatedPeriod(DateTime startDate, DateTime endDate)
     {
         _logger.LogInformation("Запрос пользователей за период создания: {StartDate} - {EndDate}", startDate, endDate);
-        return await userRepository.GetUsersByCreatedPeriodAsync(startDate, endDate);
+        return await userRepository.GetUsersByCreatedPeriodAsync(ValidationHelper.ToUtc(startDate), ValidationHelper.ToUtc(endDate));
     }
 
-    public async Task<List<User>?> GetUsersByUpdatedPeriod(DateTime startDate, DateTime endDate)
+    public async Task<List<User>> GetUsersByUpdatedPeriod(DateTime startDate, DateTime endDate)
     {
         _logger.LogInformation("Запрос пользователей за период обновления: {StartDate} - {EndDate}", startDate, endDate);
-        return await userRepository.GetUsersByUpdatedPeriodAsync(startDate, endDate);
+        return await userRepository.GetUsersByUpdatedPeriodAsync(ValidationHelper.ToUtc(startDate), ValidationHelper.ToUtc(endDate));
     }
 }

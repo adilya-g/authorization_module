@@ -5,6 +5,8 @@ using ExampleApplication.Helpers;
 using ExampleApplication.Service;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ExampleApplication.Controllers;
 
@@ -77,12 +79,20 @@ public class AuthorizationController(
 
         try
         {
+            if (await userManageService.FindUserByEmail(registerDto.Email) != null)
+                return Conflict(new { message = "Пользователь с таким email уже существует" });
+
             var rawPassword = registerDto.RawPassword;
             var user = registerDto.MapRegisterDtoToUser();
             await authorizationService.CreateUser(user, rawPassword);
             
             _logger.LogInformation("Пользователь {Email} успешно зарегистрирован", user.Email);
             return Ok(new { message = "Регистрация успешна", user.UserId });
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_Email" })
+        {
+            return Conflict(new { message = "Пользователь с таким email уже существует" });
         }
         catch (Exception ex)
         {

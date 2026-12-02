@@ -15,12 +15,12 @@ public class AccountController : ControllerBase
     {
         return Content("""
             <!doctype html><html lang="ru"><meta charset="utf-8">
-            <title>Вход в приложение</title>
-            <h1>Пользователи</h1>
-            <p><a href="/account/login">Войти</a></p>
-            <p><a href="/account/register">Регистрация</a></p>
-            <p><a href="/account/me">Профиль</a></p>
-            <form method="post" action="/account/logout"><button>Выйти</button></form>
+            <title>Р’С…РѕРґ РІ РїСЂРёР»РѕР¶РµРЅРёРµ</title>
+            <h1>РџРѕР»СЊР·РѕРІР°С‚РµР»Рё</h1>
+            <p><a href="/account/login">Р’РѕР№С‚Рё</a></p>
+            <p><a href="/account/register">Р РµРіРёСЃС‚СЂР°С†РёСЏ</a></p>
+            <p><a href="/account/me">РџСЂРѕС„РёР»СЊ</a></p>
+            <form method="post" action="/account/logout"><button>Р’С‹Р№С‚Рё</button></form>
             </html>
             """, "text/html; charset=utf-8");
     }
@@ -50,6 +50,9 @@ public class AccountController : ControllerBase
     [HttpPost("logout")]
     public IActionResult Logout()
     {
+        if (User.Identity?.IsAuthenticated != true)
+            return Redirect("/account");
+
         return SignOut(new AuthenticationProperties { RedirectUri = "/account" },
             CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme);
     }

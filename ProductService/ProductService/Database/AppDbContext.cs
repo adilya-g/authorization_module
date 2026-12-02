@@ -1,6 +1,3 @@
-﻿using Microsoft.EntityFrameworkCore;
-using ProductService.Entities;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ProductService.Entities;
 

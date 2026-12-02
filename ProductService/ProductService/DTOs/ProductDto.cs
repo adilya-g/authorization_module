@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using ProductService.Entities;
 
 namespace ProductService.DTOs;
@@ -28,7 +28,7 @@ public class ProductCreateDto
     {
         Id = Guid.NewGuid(),
         Name = this.Name,
-        Description = this.Description,
+        Description = this.Description ?? string.Empty,
         Price = this.Price,
         StockQuantity = this.StockQuantity,
         Category = this.Category
@@ -63,7 +63,7 @@ public class ProductUpdateDto
     {
         Id = this.Id,
         Name = this.Name,
-        Description = this.Description,
+        Description = this.Description ?? string.Empty,
         Price = this.Price,
         StockQuantity = this.StockQuantity,
         Category = this.Category

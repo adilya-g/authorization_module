@@ -6,4 +6,5 @@
 <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2"><PrivateAssets>all</PrivateAssets></PackageReference>
 <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.13" />
 <ProjectReference Include="../ExampleApplication/ExampleApplication.csproj" />
+<ProjectReference Include="../ProductService/ProductService/ProductService.csproj" />
 </ItemGroup></Project>

@@ -26,12 +26,12 @@ public static class DtoMapping
         return user;
     }
 
-    public static UserDto? MapUserToUserDto(this User user)
+    public static UserDto MapUserToUserDto(this User user)
     {
         var userDto = new UserDto();
-        userDto.Email = user.Email;
-        userDto.FirstName = user.FirstName;
-        userDto.LastName = user.LastName;
+        userDto.Email = user.Email ?? string.Empty;
+        userDto.FirstName = user.FirstName ?? string.Empty;
+        userDto.LastName = user.LastName ?? string.Empty;
         userDto.UserId = user.UserId;
         return userDto;
     }
