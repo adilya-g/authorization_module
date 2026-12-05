@@ -14,8 +14,10 @@ services:
       dockerfile: ExampleApplication/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Default: Host=postgres;Port=5432;Database=userDb;Username=postgres;Password=postgres
-      Database__MigrateOnStartup: "true"
+      Keycloak__InternalUrl: http://keycloak:8080/
+      Keycloak__AdminUsername: admin
+      Keycloak__AdminPassword: admin
+      Keycloak__EnableApiLoginOnStartup: "true"
       Keycloak__Authority: http://localhost:${KEYCLOAK_PORT:-8080}/realms/example
       Keycloak__MetadataAddress: http://keycloak:8080/realms/example/.well-known/openid-configuration
       OpenSearch__NodeUri: https://opensearch:9200
@@ -25,8 +27,6 @@ services:
       - auth_keys:/root/.aspnet/DataProtection-Keys
     healthcheck: *api-health
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
         condition: service_healthy
       opensearch:
@@ -64,20 +64,6 @@ services:
         condition: service_healthy
       products:
         condition: service_healthy
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: userDb
-    volumes:
-      - users_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d userDb"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
 
   postgres-products:
     image: postgres:16-alpine
@@ -160,7 +146,6 @@ services:
       dockerfile: Dockerfile.tests
 
 volumes:
-  users_data:
   products_data:
   keycloak_data:
   search_data:

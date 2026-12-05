@@ -11,7 +11,7 @@
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "redirectUris": [
         "http://localhost:${AUTH_PORT}/signin-oidc",
         "https://localhost:7106/signin-oidc"

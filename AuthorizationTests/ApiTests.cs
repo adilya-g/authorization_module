@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols;
 
@@ -18,15 +20,19 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         client = factory.WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Development");
-                builder.ConfigureServices(services => services.PostConfigure<OpenIdConnectOptions>(
-                    OpenIdConnectDefaults.AuthenticationScheme, options =>
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<IDataProtectionProvider>();
+                    services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+                    services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
                     {
                         options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(new OpenIdConnectConfiguration
                         {
                             Issuer = "http://localhost:8080/realms/example",
                             AuthorizationEndpoint = "http://localhost:8080/realms/example/protocol/openid-connect/auth"
                         });
-                    }));
+                    });
+                });
             })
             .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
@@ -54,7 +60,8 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task AccountRedirectsToKeycloak(string action, string endpoint)
     {
         using var response = await client.GetAsync("/account/" + action);
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.True(response.StatusCode == HttpStatusCode.Redirect,
+            $"Expected redirect, received {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         var location = response.Headers.Location!.ToString();
         Assert.Contains(endpoint, location);
         Assert.Contains("client_id=example-app", location);
@@ -65,6 +72,20 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task ProfileRequiresLogin()
     {
         using var response = await client.GetAsync("/account/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UserListRequiresLogin()
+    {
+        using var response = await client.GetAsync("/api/Authorization/users/created/period?startDate=2026-01-01&endDate=2027-01-01");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UserDeletionRequiresLogin()
+    {
+        using var response = await client.DeleteAsync("/api/Authorization/user/123");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 

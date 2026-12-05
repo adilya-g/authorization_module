@@ -4,7 +4,8 @@ namespace ExampleApplication.DTO;
 
 public class UserDto
 {
-    public int? UserId { get; set; }
+    [Required]
+    public string UserId { get; set; } = string.Empty;
     [Required]
     [StringLength(100, MinimumLength = 3)]
     public string FirstName { get; set; } = string.Empty;

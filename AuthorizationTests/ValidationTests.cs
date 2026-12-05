@@ -1,10 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ExampleApplication.DTO;
 using ExampleApplication.Helpers;
-using ExampleApplication.Entity;
-using ExampleApplication.Service;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace AuthorizationTests;
@@ -54,14 +50,4 @@ public class ValidationTests
         Assert.False(Validator.TryValidateObject(dto, new ValidationContext(dto), new List<ValidationResult>(), true));
     }
 
-    [Theory]
-    [InlineData("password123", true)]
-    [InlineData("wrongPassword", false)]
-    public void PasswordVerification(string password, bool expected)
-    {
-        var user = new User { Email = "alice@example.com" };
-        user.HashedPassword = new PasswordHasher<User>().HashPassword(user, "password123");
-        var service = new AuthorizationService(null!, NullLogger<AuthorizationService>.Instance);
-        Assert.Equal(expected, service.VerifyPassword(password, user));
-    }
 }

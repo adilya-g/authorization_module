@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ExampleApplication.DTO;
 using ExampleApplication.Helpers;
+using ExampleApplication.Service;
 using ProductService.DTOs;
 using Xunit;
 
@@ -65,5 +66,24 @@ public class RegressionTests
     {
         var dto = new ProductUpdateDto { Id = Guid.NewGuid(), Name = "Book", Price = 10, Category = "Books" };
         Assert.Equal(string.Empty, dto.MapToEntity().Description);
+    }
+
+    [Fact]
+    public void KeycloakUserCreationDateUsesUtc()
+    {
+        var user = new KeycloakUser { CreatedTimestamp = 1_767_225_600_000 };
+        Assert.Equal(DateTimeKind.Utc, user.CreatedAt?.Kind);
+        Assert.Equal(user.CreatedAt, user.UpdatedAt);
+    }
+
+    [Fact]
+    public void KeycloakUserUpdateDateUsesAttribute()
+    {
+        var user = new KeycloakUser
+        {
+            CreatedTimestamp = 1_767_225_600_000,
+            Attributes = new Dictionary<string, string[]> { ["updatedAt"] = ["2026-02-01T10:00:00.0000000Z"] }
+        };
+        Assert.Equal(new DateTime(2026, 2, 1, 10, 0, 0, DateTimeKind.Utc), user.UpdatedAt);
     }
 }

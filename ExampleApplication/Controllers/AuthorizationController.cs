@@ -1,130 +1,87 @@
 using System.ComponentModel.DataAnnotations;
 using ExampleApplication.DTO;
-using ExampleApplication.Entity;
 using ExampleApplication.Helpers;
 using ExampleApplication.Service;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace ExampleApplication.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthorizationController(
-    UserManageService userManageService,
-    AuthorizationService authorizationService,
-    ILogger<AuthorizationController> _logger // Добавлен логгер
-) : ControllerBase
+public class AuthorizationController(KeycloakService keycloak) : ControllerBase
 {
-    [HttpGet("users/updated/period")]
-    public async Task<IActionResult> GetUsersByUpdatedPeriod([FromQuery][Required] DateTime startDate, [FromQuery][Required] DateTime endDate)
-    {
-        _logger.LogInformation("Запрос API: получение пользователей по периоду обновления ({StartDate} - {EndDate})", startDate, endDate);
-        
-        if (!ValidationHelper.TryValidatePeriod(startDate, endDate, out var error))
-        {
-            _logger.LogWarning("Невалидный период запроса: {Error}", error);
-            return new BadRequestObjectResult(error);
-        }
-        
-        var midResult = await userManageService.GetUsersByUpdatedPeriod(startDate, endDate);
-        var result = midResult.Select(u => u.MapUserToUserDto()).ToList();
-        return new JsonResult(result);
-    }
-    
-    [HttpGet("users/created/period")]
-    public async Task<IActionResult> GetUsersByCreatedPeriod([FromQuery][Required] DateTime startDate, [FromQuery][Required] DateTime endDate)
-    {
-        _logger.LogInformation("Запрос API: получение пользователей по периоду создания ({StartDate} - {EndDate})", startDate, endDate);
-
-        if (!ValidationHelper.TryValidatePeriod(startDate, endDate, out var error))
-        {
-            _logger.LogWarning("Невалидный период запроса: {Error}", error);
-            return new BadRequestObjectResult(error);
-        }
-        
-        var midResult = await userManageService.GetUsersByCreatedPeriod(startDate, endDate);
-        var result = midResult.Select(u => u.MapUserToUserDto()).ToList();
-        return new JsonResult(result);
-    }
-    
-    [HttpPost("login")]
-    public async Task<IActionResult> Login([FromBody] LoginDto loginDto)
-    {
-        _logger.LogInformation("Попытка входа в систему для Email: {Email}", loginDto.email);
-
-        var user = await userManageService.FindUserByEmail(loginDto.email);
-        if (user == null)
-        {
-            _logger.LogWarning("Вход не удался: пользователь {Email} не найден", loginDto.email);
-            return NotFound(new { message = "Пользователь не найден" });
-        }
-
-        var passed = authorizationService.VerifyPassword(loginDto.password, user); 
-        if (passed)
-        {
-            _logger.LogInformation("Успешный вход пользователя: {Email} (ID: {UserId})", user.Email, user.UserId);
-            return Ok(new { message = "Успешный вход", user.UserId });
-        }
-        
-        return new UnauthorizedResult();
-    }
-
     [HttpPost("register")]
-    public async Task<IActionResult> Register([FromBody] RegisterDto registerDto)
+    public async Task<IActionResult> Register(RegisterDto dto)
     {
-        _logger.LogInformation("Попытка регистрации нового пользователя: {Email}", registerDto.Email);
+        var id = await keycloak.RegisterAsync(dto);
+        return id == null
+            ? Conflict(new { message = "Пользователь с таким email уже существует" })
+            : Ok(new { message = "Регистрация успешна", userId = id });
+    }
 
-        try
-        {
-            if (await userManageService.FindUserByEmail(registerDto.Email) != null)
-                return Conflict(new { message = "Пользователь с таким email уже существует" });
-
-            var rawPassword = registerDto.RawPassword;
-            var user = registerDto.MapRegisterDtoToUser();
-            await authorizationService.CreateUser(user, rawPassword);
-            
-            _logger.LogInformation("Пользователь {Email} успешно зарегистрирован", user.Email);
-            return Ok(new { message = "Регистрация успешна", user.UserId });
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_Email" })
-        {
-            return Conflict(new { message = "Пользователь с таким email уже существует" });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Критическая ошибка при регистрации пользователя {Email}", registerDto.Email);
-            return StatusCode(500, "Внутренняя ошибка сервера при регистрации");
-        }
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginDto dto)
+    {
+        var token = await keycloak.LoginAsync(dto.email, dto.password);
+        if (token == null) return Unauthorized();
+        var id = await keycloak.GetTokenUserIdAsync(token);
+        return Ok(new { message = "Успешный вход", userId = id, accessToken = token, tokenType = "Bearer" });
     }
 
     [HttpPut("user")]
-    public async Task<IActionResult> EditUser([FromBody] UserDto userDto)
+    public async Task<IActionResult> EditUser(UserDto dto)
     {
-        _logger.LogInformation("Запрос на обновление пользователя: {Email}", userDto.Email);
-        
-        var user = userDto.MapUserDtoToUser();
-        var result = await userManageService.Update(user);
-        
-        if (result)
-            return Ok(new { message = "Пользователь обновлен" });
-            
-        _logger.LogWarning("Не удалось обновить пользователя: {Email} (не найден)", userDto.Email);
-        return NotFound(new { message = "Пользователь не найден" });
+        var currentUserId = await CurrentUserId();
+        if (currentUserId == null) return Unauthorized();
+        if (currentUserId != dto.UserId) return Forbid();
+        var status = await keycloak.UpdateAsync(dto);
+        return status switch
+        {
+            404 => NotFound(new { message = "Пользователь не найден" }),
+            409 => Conflict(new { message = "Пользователь с таким email уже существует" }),
+            _ => Ok(new { message = "Пользователь обновлен" })
+        };
     }
 
     [HttpDelete("user/{userId}")]
-    public async Task<IActionResult> DeleteUser([FromRoute] int userId)
+    public async Task<IActionResult> DeleteUser(string userId)
     {
-        _logger.LogInformation("Запрос на удаление пользователя с ID: {UserId}", userId);
-        
-        if (await userManageService.Delete(userId))
-            return Ok(new { message = "Пользователь удален" });
-            
-        _logger.LogWarning("Попытка удаления несуществующего пользователя с ID: {UserId}", userId);
-        return NotFound(new { message = "Пользователь не найден" });
+        var currentUserId = await CurrentUserId();
+        if (currentUserId == null) return Unauthorized();
+        if (currentUserId != userId) return Forbid();
+        return await keycloak.DeleteAsync(userId)
+            ? Ok(new { message = "Пользователь удален" })
+            : NotFound(new { message = "Пользователь не найден" });
+    }
+
+    [HttpGet("users/created/period")]
+    public Task<IActionResult> GetUsersByCreatedPeriod([FromQuery, Required] DateTime startDate, [FromQuery, Required] DateTime endDate)
+        => GetUsersByPeriod(startDate, endDate, false);
+
+    [HttpGet("users/updated/period")]
+    public Task<IActionResult> GetUsersByUpdatedPeriod([FromQuery, Required] DateTime startDate, [FromQuery, Required] DateTime endDate)
+        => GetUsersByPeriod(startDate, endDate, true);
+
+    private async Task<IActionResult> GetUsersByPeriod(DateTime startDate, DateTime endDate, bool updated)
+    {
+        if (!ValidationHelper.TryValidatePeriod(startDate, endDate, out var error)) return BadRequest(error);
+        if (await CurrentUserId() == null) return Unauthorized();
+        var start = ValidationHelper.ToUtc(startDate);
+        var end = ValidationHelper.ToUtc(endDate);
+        var users = await keycloak.GetUsersAsync();
+        var result = users.Where(user =>
+        {
+            var date = updated ? user.UpdatedAt : user.CreatedAt;
+            return date >= start && date <= end;
+        }).Select(user => user.ToDto()).ToList();
+        return Ok(result);
+    }
+
+    private Task<string?> CurrentUserId()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? keycloak.GetTokenUserIdAsync(header[7..].Trim())
+            : Task.FromResult<string?>(null);
     }
 }

@@ -11,6 +11,9 @@ function Send-Request {
         UseBasicParsing = $true
         TimeoutSec = 30
     }
+    if ($script:accessToken) {
+        $parameters.Headers = @{ Authorization = "Bearer $script:accessToken" }
+    }
     if ($null -ne $Body) {
         $parameters.ContentType = 'application/json; charset=utf-8'
         $parameters.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json))
@@ -38,6 +41,7 @@ $email = 'check-' + [guid]::NewGuid().ToString('N') + '@example.com'
 $password = [guid]::NewGuid().ToString('N') + '!Aa1'
 $user = @{ FirstName = 'Alice'; LastName = 'Smith'; Email = $email; RawPassword = $password }
 $userId = $null
+$script:accessToken = $null
 $productId = $null
 
 try {
@@ -54,7 +58,10 @@ try {
     $invalid.Email = 'not-an-email'
     Check-Status 'Invalid email' (Send-Request POST '/api/auth/register' $invalid) 400
 
-    Check-Status 'Login' (Send-Request POST '/api/auth/login' @{ email = $email; password = $password }) 200
+    $login = Send-Request POST '/api/auth/login' @{ email = $email; password = $password }
+    Check-Status 'Login' $login 200
+    $script:accessToken = $login.Body.accessToken
+    if (-not $script:accessToken) { throw 'Login did not return an access token' }
     Check-Status 'Wrong password' (Send-Request POST '/api/auth/login' @{ email = $email; password = 'wrong-password' }) 401
     Check-Status 'Period without timezone' (Send-Request GET '/api/users/created/period?startDate=2020-01-01&endDate=2100-01-01') 200
     Check-Status 'Updated period without timezone' (Send-Request GET '/api/users/updated/period?startDate=2020-01-01&endDate=2100-01-01') 200

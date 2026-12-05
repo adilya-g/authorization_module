@@ -1,9 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using ExampleApplication.Database;
-using ExampleApplication.Repository;
 using ExampleApplication.Service;
-using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Sinks.OpenSearch;
@@ -71,19 +68,16 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
-builder.Services.AddDbContext<AppDbContext>(opt =>
-    opt.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
-
-builder.Services.AddScoped<UserRepository>();
-builder.Services.AddScoped<UserManageService>();
-builder.Services.AddScoped<AuthorizationService>();
+builder.Services.AddHttpClient<KeycloakService>(client =>
+    client.BaseAddress = new Uri(builder.Configuration["Keycloak:InternalUrl"]
+        ?? "http://localhost:8080/"));
 
 var app = builder.Build();
 
-if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+if (builder.Configuration.GetValue<bool>("Keycloak:EnableApiLoginOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<KeycloakService>().EnableApiLoginAsync();
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
